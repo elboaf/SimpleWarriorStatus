@@ -20,12 +20,12 @@ stanceFrame:EnableMouse(true)
 stanceFrame:RegisterForDrag("LeftButton")
 stanceFrame:SetClampedToScreen(true)
 
--- Create the Death Wish frame
-local dwFrame = CreateFrame("Frame", "DeathWishCooldownFrame", UIParent)
-dwFrame:SetWidth(5)
-dwFrame:SetHeight(2.5)
-dwFrame:SetPoint("CENTER", UIParent, "CENTER", -50, 0) -- Position left of center
-dwFrame:SetBackdrop({
+-- Create the Talent Ability frame (Death Wish for Fury, Sweeping Strikes for Arms)
+local talentFrame = CreateFrame("Frame", "TalentAbilityCooldownFrame", UIParent)
+talentFrame:SetWidth(5)
+talentFrame:SetHeight(2.5)
+talentFrame:SetPoint("CENTER", UIParent, "CENTER", -50, 0) -- Position left of center
+talentFrame:SetBackdrop({
     bgFile = "Interface\\Buttons\\WHITE8X8",
     edgeFile = "",  -- No border
     tile = true, 
@@ -33,11 +33,11 @@ dwFrame:SetBackdrop({
     edgeSize = 0,   -- No border
     insets = { left = 0, right = 0, top = 0, bottom = 0 }
 })
-dwFrame:SetBackdropColor(0.3, 0.3, 0.3, 1.0)
-dwFrame:SetMovable(true)
-dwFrame:EnableMouse(true)
-dwFrame:RegisterForDrag("LeftButton")
-dwFrame:SetClampedToScreen(true)
+talentFrame:SetBackdropColor(0.3, 0.3, 0.3, 1.0)
+talentFrame:SetMovable(true)
+talentFrame:EnableMouse(true)
+talentFrame:RegisterForDrag("LeftButton")
+talentFrame:SetClampedToScreen(true)
 
 -- Create the Bloodrage frame
 local brFrame = CreateFrame("Frame", "BloodrageCooldownFrame", UIParent)
@@ -67,12 +67,12 @@ stanceFrame:SetScript("OnDragStop", function()
     stanceFrame:StopMovingOrSizing()
 end)
 
-dwFrame:SetScript("OnDragStart", function()
-    dwFrame:StartMoving()
+talentFrame:SetScript("OnDragStart", function()
+    talentFrame:StartMoving()
 end)
 
-dwFrame:SetScript("OnDragStop", function()
-    dwFrame:StopMovingOrSizing()
+talentFrame:SetScript("OnDragStop", function()
+    talentFrame:StopMovingOrSizing()
 end)
 
 brFrame:SetScript("OnDragStart", function()
@@ -127,26 +127,79 @@ function FindSpellID(spellName)
     return nil  -- Spell not found
 end
 
--- Function to update Death Wish cooldown indicator
-function UpdateDeathWishCooldown()
-    local spellID = FindSpellID("Death Wish")
-    
-    if spellID then
-        local start, duration, enable = GetSpellCooldown(spellID, "spell")
+-- Function to get player talent specialization
+function GetWarriorSpec()
+    -- Check each talent tab for points spent
+    for tabIndex = 1, GetNumTalentTabs() do
+        local name, _, pointsSpent = GetTalentTabInfo(tabIndex)
         
-        if start == 0 and duration == 0 then
-            -- No cooldown - Ready to use (Green)
-            dwFrame:SetBackdropColor(0, 1, 0, 1.0)  -- Green
-        elseif duration <= 1.5 then
-            -- This is just GCD (1.5 seconds or less) - treat as ready (Green)
-            dwFrame:SetBackdropColor(0, 1, 0, 1.0)  -- Green
+        if name == "Arms" and pointsSpent >= 20 then
+            return "ARMS"
+        elseif name == "Fury" and pointsSpent >= 20 then
+            return "FURY"
+        end
+    end
+    
+    return "NONE"
+end
+
+-- Function to check if specific talent is learned
+function HasTalent(talentName)
+    for tabIndex = 1, GetNumTalentTabs() do
+        for talentIndex = 1, GetNumTalents(tabIndex) do
+            local name, _, _, _, rank = GetTalentInfo(tabIndex, talentIndex)
+            if name == talentName and rank > 0 then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+-- Function to get talent ability name based on spec
+function GetTalentAbilityName()
+    local spec = GetWarriorSpec()
+    if spec == "FURY" then
+        -- Check if Death Wish is actually learned
+        if HasTalent("Death Wish") then
+            return "Death Wish"
+        end
+    elseif spec == "ARMS" then
+        -- Check if Sweeping Strikes is actually learned
+        if HasTalent("Sweeping Strikes") then
+            return "Sweeping Strikes"
+        end
+    end
+    return nil
+end
+
+-- Function to update talent ability cooldown indicator
+function UpdateTalentAbilityCooldown()
+    local abilityName = GetTalentAbilityName()
+    
+    if abilityName then
+        local spellID = FindSpellID(abilityName)
+        
+        if spellID then
+            local start, duration, enable = GetSpellCooldown(spellID, "spell")
+            
+            if start == 0 and duration == 0 then
+                -- No cooldown - Ready to use (Green)
+                talentFrame:SetBackdropColor(0, 1, 0, 1.0)  -- Green
+            elseif duration <= 1.5 then
+                -- This is just GCD (1.5 seconds or less) - treat as ready (Green)
+                talentFrame:SetBackdropColor(0, 1, 0, 1.0)  -- Green
+            else
+                -- Actual cooldown (Grey)
+                talentFrame:SetBackdropColor(0.3, 0.3, 0.3, 1.0)  -- Grey
+            end
         else
-            -- Actual cooldown (Grey)
-            dwFrame:SetBackdropColor(0.3, 0.3, 0.3, 1.0)  -- Grey
+            -- Talent ability not found in spellbook (Grey)
+            talentFrame:SetBackdropColor(0.3, 0.3, 0.3, 1.0)
         end
     else
-        -- Death Wish not found or not learned (Grey)
-        dwFrame:SetBackdropColor(0.3, 0.3, 0.3, 1.0)
+        -- No talent spec with required ability (Grey)
+        talentFrame:SetBackdropColor(0.3, 0.3, 0.3, 1.0)
     end
 end
 
@@ -173,7 +226,7 @@ end
 -- Function to update all indicators
 function UpdateAllIndicators()
     UpdateStanceIndicator()
-    UpdateDeathWishCooldown()
+    UpdateTalentAbilityCooldown()
     UpdateBloodrageCooldown()
 end
 
@@ -186,17 +239,19 @@ local function OnEvent()
        event == "LEARNED_SPELL_IN_TAB" or
        event == "PLAYER_AURAS_CHANGED" or 
        event == "UPDATE_SHAPESHIFT_FORMS" or
-       (event == "UNIT_INVENTORY_CHANGED" and arg1 == "player") then
+       (event == "UNIT_INVENTORY_CHANGED" and arg1 == "player") or
+       event == "CHARACTER_POINTS_CHANGED" or
+       event == "PLAYER_TALENT_UPDATE" then
         
         local _, class = UnitClass("player")
         if class == "WARRIOR" then
             UpdateAllIndicators()
             stanceFrame:Show()
-            dwFrame:Show()
+            talentFrame:Show()
             brFrame:Show()
         else
             stanceFrame:Hide()
-            dwFrame:Hide()
+            talentFrame:Hide()
             brFrame:Hide()
         end
     end
@@ -211,17 +266,19 @@ local events = {
     "LEARNED_SPELL_IN_TAB",
     "PLAYER_AURAS_CHANGED",
     "UPDATE_SHAPESHIFT_FORMS",
-    "UNIT_INVENTORY_CHANGED"
+    "UNIT_INVENTORY_CHANGED",
+    "CHARACTER_POINTS_CHANGED",
+    "PLAYER_TALENT_UPDATE"
 }
 
 for _, event in pairs(events) do
     stanceFrame:RegisterEvent(event)
-    dwFrame:RegisterEvent(event)
+    talentFrame:RegisterEvent(event)
     brFrame:RegisterEvent(event)
 end
 
 stanceFrame:SetScript("OnEvent", OnEvent)
-dwFrame:SetScript("OnEvent", OnEvent)
+talentFrame:SetScript("OnEvent", OnEvent)
 brFrame:SetScript("OnEvent", OnEvent)
 
 -- Update loop as backup
@@ -238,7 +295,7 @@ local function OnUpdate()
 end
 
 stanceFrame:SetScript("OnUpdate", OnUpdate)
-dwFrame:SetScript("OnUpdate", OnUpdate)
+talentFrame:SetScript("OnUpdate", OnUpdate)
 brFrame:SetScript("OnUpdate", OnUpdate)
 
 -- Slash commands
@@ -249,14 +306,32 @@ SlashCmdList["SIMPLEWARRIOR"] = function(msg)
     if msg == "reset" then
         stanceFrame:ClearAllPoints()
         stanceFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-        dwFrame:ClearAllPoints()
-        dwFrame:SetPoint("CENTER", UIParent, "CENTER", -50, 0)
+        talentFrame:ClearAllPoints()
+        talentFrame:SetPoint("CENTER", UIParent, "CENTER", -50, 0)
         brFrame:ClearAllPoints()
         brFrame:SetPoint("CENTER", UIParent, "CENTER", 50, 0)
         print("SimpleWarriorStatus positions reset")
     elseif msg == "debug" then
         local _, class = UnitClass("player")
         print("Debug - Class:", class)
+        
+        -- Talent spec debug
+        local spec = GetWarriorSpec()
+        local abilityName = GetTalentAbilityName()
+        print("Detected Spec:", spec, "| Talent Ability:", abilityName or "None")
+        
+        -- Detailed talent info
+        for tabIndex = 1, GetNumTalentTabs() do
+            local tabName, _, pointsSpent = GetTalentTabInfo(tabIndex)
+            print("Talent Tab:", tabName, "Points Spent:", pointsSpent)
+            
+            for talentIndex = 1, GetNumTalents(tabIndex) do
+                local name, _, _, _, rank = GetTalentInfo(tabIndex, talentIndex)
+                if name == "Sweeping Strikes" or name == "Death Wish" then
+                    print("Found talent:", name, "Rank:", rank)
+                end
+            end
+        end
         
         -- Stance debug
         for i = 1, 3 do
@@ -265,18 +340,21 @@ SlashCmdList["SIMPLEWARRIOR"] = function(msg)
         end
         
         -- Cooldown debug
-        local dwSpellID = FindSpellID("Death Wish")
-        local brSpellID = FindSpellID("Bloodrage")
-        
-        if dwSpellID then
-            local name, rank = GetSpellName(dwSpellID, "spell")
-            local start, duration, enable = GetSpellCooldown(dwSpellID, "spell")
-            print("Death Wish - ID:", dwSpellID, "Rank:", rank)
-            print("DW Cooldown - Start:", start, "Duration:", duration, "Enable:", enable)
-            print("DW Status:", (start == 0 and duration == 0) and "Ready" or (duration <= 1.5) and "GCD" or "On Cooldown")
-        else
-            print("Death Wish not found in spellbook")
+        if abilityName then
+            local talentSpellID = FindSpellID(abilityName)
+            
+            if talentSpellID then
+                local name, rank = GetSpellName(talentSpellID, "spell")
+                local start, duration, enable = GetSpellCooldown(talentSpellID, "spell")
+                print(abilityName, "- ID:", talentSpellID, "Spell Rank:", rank)
+                print(abilityName, "Cooldown - Start:", start, "Duration:", duration, "Enable:", enable)
+                print(abilityName, "Status:", (start == 0 and duration == 0) and "Ready" or (duration <= 1.5) and "GCD" or "On Cooldown")
+            else
+                print(abilityName, "not found in spellbook")
+            end
         end
+        
+        local brSpellID = FindSpellID("Bloodrage")
         
         if brSpellID then
             local name, rank = GetSpellName(brSpellID, "spell")
@@ -290,7 +368,8 @@ SlashCmdList["SIMPLEWARRIOR"] = function(msg)
         UpdateAllIndicators()
     else
         print("SimpleWarriorStatus: /sws reset, /sws debug")
-        print("Top bar: Stance | Left square: Death Wish | Right square: Bloodrage")
+        print("Top bar: Stance | Left square: Talent Ability | Right square: Bloodrage")
+        print("Talent Ability: Death Wish (Fury) or Sweeping Strikes (Arms)")
         print("All indicators are independently movable")
     end
 end
@@ -299,11 +378,11 @@ end
 local _, class = UnitClass("player")
 if class == "WARRIOR" then
     stanceFrame:Show()
-    dwFrame:Show()
+    talentFrame:Show()
     brFrame:Show()
     UpdateAllIndicators()
 else
     stanceFrame:Hide()
-    dwFrame:Hide()
+    talentFrame:Hide()
     brFrame:Hide()
 end
