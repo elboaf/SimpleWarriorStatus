@@ -1,0 +1,10 @@
+## Interface: 11200
+## Title: SimpleWarriorStatus
+## Notes: Combined warrior stance and cooldown indicators with movable squares
+## Author: YourNameHere
+## Version: 1.0
+## DefaultState: enabled
+## SavedVariables: 
+## OptionalDeps:
+
+SimpleWarriorStatus.lua
