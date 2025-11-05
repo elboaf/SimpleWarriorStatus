@@ -11,7 +11,7 @@ A lightweight Warrior status addon that displays stance and cooldown information
   - No Stance: Gray
 
 - **Cooldown Indicators**: Two small squares showing cooldown status
-  - **Left Square**: Death Wish cooldown
+  - **Left Square**: Death Wish / Sweeping Strikes cooldown
   - **Right Square**: Bloodrage cooldown
   - **Green**: Ready to use
   - **Gray**: On cooldown
